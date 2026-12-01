@@ -1047,11 +1047,17 @@ function calc(kind: string, v: Record<string, string>): CalculationResult {
         monthsPaid = Math.min(comparisonMonths, mortgageMonths);
       let remaining = loan,
         paid = 0;
-      for (let month = 0; month < monthsPaid; month++) {
-        const interest = remaining * rate,
-          principalPaid = Math.min(remaining, Math.max(0, payment - interest));
-        paid += Math.min(payment, remaining + interest);
-        remaining = Math.max(0, remaining + interest - principalPaid);
+      for (let month = 0; month < monthsPaid && remaining > 0.005; month++) {
+        const interest = remaining * rate;
+        const actualPayment = Math.min(payment, remaining + interest);
+        const principalPaid = Math.min(
+          remaining,
+          Math.max(0, actualPayment - interest),
+        );
+        paid += actualPayment;
+        // Reduce the opening balance by the principal portion only. Interest is
+        // already included in the actual payment and must not be added to balance.
+        remaining = Math.max(0, remaining - principalPaid);
       }
       const principalRepaid = loan - remaining,
         buyNetCost = n("down") + paid - principalRepaid,

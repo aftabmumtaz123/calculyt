@@ -212,7 +212,7 @@ describe("Financial QA regression fixes", () => {
       Number(high.value.replace(/[^0-9.]/g, "")),
     );
   });
-  it("uses a separate mortgage amortization term in rent-vs-buy", () => {
+  it("correctly amortizes principal in the seven-year rent-vs-buy comparison", () => {
     const result = calculate("rent-vs-buy", {
       price: "300000",
       rent: "1800",
@@ -221,9 +221,33 @@ describe("Financial QA regression fixes", () => {
       mortgageYears: "30",
       down: "60000",
     });
+    const metric = (label: string) =>
+      result.metrics.find((m) => m.label === label)?.value;
+    expect(metric("Monthly mortgage payment")).toBe("$1,438.92");
+    expect(metric("Mortgage payments during comparison")).toBe("$120,869.39");
+    expect(metric("Principal repaid / equity added")).toBe("$24,865.47");
+    expect(metric("Remaining mortgage balance")).toBe("$215,134.53");
+    expect(metric("Net modeled buying cost")).toBe("$156,003.91");
+    expect(result.value).toBe("$4,803.91");
+    expect(result.headline).toContain("Renting has lower modeled net cost");
+  });
+  it("handles zero-interest mortgages in rent-vs-buy", () => {
+    const result = calculate("rent-vs-buy", {
+      price: "120000",
+      rent: "1000",
+      rate: "0",
+      years: "5",
+      mortgageYears: "30",
+      down: "20000",
+    });
     expect(
-      result.metrics.find((m) => m.label === "Monthly mortgage payment")?.value,
-    ).toBeTruthy();
+      result.metrics.find((m) => m.label === "Principal repaid / equity added")
+        ?.value,
+    ).toBe("$20,000.00");
+    expect(
+      result.metrics.find((m) => m.label === "Remaining mortgage balance")
+        ?.value,
+    ).toBe("$80,000.00");
   });
   it("uses benefit-stream inputs for pension and Social Security", () => {
     expect(calculate("pension", values("pension")).headline).toContain(
